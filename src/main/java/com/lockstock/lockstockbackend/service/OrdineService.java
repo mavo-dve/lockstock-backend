@@ -1,5 +1,6 @@
 package com.lockstock.lockstockbackend.service;
 
+import com.lockstock.lockstockbackend.dto.OrdineRequest;
 import com.lockstock.lockstockbackend.dto.OrdineResponse;
 import com.lockstock.lockstockbackend.entity.Ordine;
 import com.lockstock.lockstockbackend.entity.Portafoglio;
@@ -15,8 +16,10 @@ import com.lockstock.lockstockbackend.repository.OrdineRepository;
 import com.lockstock.lockstockbackend.repository.PortafoglioRepository;
 import com.lockstock.lockstockbackend.repository.PosizioneRepository;
 import com.lockstock.lockstockbackend.repository.TitoloRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -185,6 +188,24 @@ public class OrdineService {
 
         ordine.setStato(StatoOrdine.CANCELLED);
         return toResponse(ordine);
+    }
+
+    @Transactional
+    public OrdineResponse inserisci(Long idPortafoglio, OrdineRequest richiesta){
+        OrdineRequest r = richiesta;
+        if(r.idTitolo() == null || r.tipoOperazione() == null || r.tipoOrdine() == null || r.quantita() == null ){
+            throw new OrdineNonValidoException("titolo, tipo di operazione, tipo di ordine e quantità sono obbligatori");
+        }
+        return switch (r.tipoOrdine()) {
+            case MARKET -> (r.tipoOperazione() == TipoOperazione.BUY) ? acquista(idPortafoglio, r.idTitolo(), r.quantita()) : vendi(idPortafoglio, r.idTitolo(), r.quantita());
+            case LIMIT -> inserisciLimit(idPortafoglio, r.idTitolo(), r.tipoOperazione(), r.quantita(), r.prezzoLimite());
+        };
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OrdineResponse> getMieiOrdini(StatoOrdine stato, Pageable pageable){
+        Long idUtente = utenteCorrenteService.getIdUtenteCorrente();
+        return ordineRepository.findOrdiniUtente(idUtente, stato, pageable).map(this::toResponse);
     }
 
     @Transactional
