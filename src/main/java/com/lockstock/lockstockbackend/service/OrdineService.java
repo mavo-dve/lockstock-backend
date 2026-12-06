@@ -8,6 +8,7 @@ import com.lockstock.lockstockbackend.entity.Titolo;
 import com.lockstock.lockstockbackend.entity.enums.StatoOrdine;
 import com.lockstock.lockstockbackend.entity.enums.TipoOperazione;
 import com.lockstock.lockstockbackend.entity.enums.TipoOrdine;
+import com.lockstock.lockstockbackend.exception.OrdineNonAnnullabileException;
 import com.lockstock.lockstockbackend.exception.OrdineNonValidoException;
 import com.lockstock.lockstockbackend.exception.RisorsaNonTrovataException;
 import com.lockstock.lockstockbackend.repository.OrdineRepository;
@@ -160,6 +161,30 @@ public class OrdineService {
             return eseguiVendita(ordineLimit, titolo, portafoglio);
         }
         return toResponse(ordineRepository.save(ordineLimit));
+    }
+
+    //annulla
+    @Transactional
+    public OrdineResponse annulla(Long idOrdine){
+        Ordine ordine = ordineRepository.findByIdPerAggiornamento(idOrdine).orElseThrow(
+                () -> new RisorsaNonTrovataException("Prenotazione: "+idOrdine+" non trovata")
+        );
+
+        Long idUtente = utenteCorrenteService.getIdUtenteCorrente();
+        if(!ordine.getPortafoglio().getUtente().getId().equals(idUtente)){
+            throw new RisorsaNonTrovataException("Prenotazione "+idOrdine+" non trovata");
+        }
+
+        //rincontrollo dopo il LOCk
+        switch (ordine.getStato()){
+            case PENDING -> {}
+            case FILLED -> throw new OrdineNonAnnullabileException("L'ordine è stato già eseguita");
+            case CANCELLED -> throw new OrdineNonAnnullabileException("L'ordine è stata già annullata");
+            case REJECTED -> throw new OrdineNonAnnullabileException("L'ordine è stata già rifiutata");
+        }
+
+        ordine.setStato(StatoOrdine.CANCELLED);
+        return toResponse(ordine);
     }
 
     private void validaQuantita(int quantita){
