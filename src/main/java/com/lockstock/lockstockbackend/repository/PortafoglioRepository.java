@@ -19,4 +19,9 @@ public interface PortafoglioRepository extends JpaRepository<Portafoglio, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Portafoglio p WHERE p.id = :id AND p.utente.id = :utenteId")
     Optional<Portafoglio> findByIdAndUtenteIdPerAggiornamento(@Param("id") Long id, @Param("utenteId") Long utenteId);
+
+    // solo per lp scheduler, nessun controllo di proprietà
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Portafoglio p WHERE p.id = :id")
+    Optional<Portafoglio> findByIdPerAggiornamento(@Param("id") Long id);
 }

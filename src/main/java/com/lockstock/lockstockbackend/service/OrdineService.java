@@ -167,12 +167,12 @@ public class OrdineService {
     @Transactional
     public OrdineResponse annulla(Long idOrdine){
         Ordine ordine = ordineRepository.findByIdPerAggiornamento(idOrdine).orElseThrow(
-                () -> new RisorsaNonTrovataException("Prenotazione: "+idOrdine+" non trovata")
+                () -> new RisorsaNonTrovataException("Ordine: "+idOrdine+" non trovata")
         );
 
         Long idUtente = utenteCorrenteService.getIdUtenteCorrente();
         if(!ordine.getPortafoglio().getUtente().getId().equals(idUtente)){
-            throw new RisorsaNonTrovataException("Prenotazione "+idOrdine+" non trovata");
+            throw new RisorsaNonTrovataException("Ordine "+idOrdine+" non trovata");
         }
 
         //rincontrollo dopo il LOCk
@@ -185,6 +185,30 @@ public class OrdineService {
 
         ordine.setStato(StatoOrdine.CANCELLED);
         return toResponse(ordine);
+    }
+
+    @Transactional
+    public Optional<OrdineResponse> eseguiLimit(Long idOrdine, Long idTitolo){
+        Long idPortafoglio = ordineRepository.findIdPortafoglio(idOrdine).orElse(null);
+        if(idPortafoglio == null){
+            return Optional.empty();
+        }
+        Titolo titolo = bloccaTitolo(idTitolo);
+        Portafoglio portafoglio = portafoglioRepository.findByIdPerAggiornamento(idPortafoglio).orElse(null);
+        Ordine ordine = ordineRepository.findByIdPerAggiornamento(idOrdine).orElse(null);
+
+        if(portafoglio == null || ordine == null){
+            return Optional.empty();
+        }
+        if(ordine.getStato() != StatoOrdine.PENDING) return Optional.empty();
+        if(!mercatoService.isAperto()) return Optional.empty();
+        if(ordine.getTipoOperazione()==TipoOperazione.BUY && titolo.getQuotazione().compareTo(ordine.getPrezzoLimite())<=0){
+            return Optional.of(eseguiOrdine(ordine, titolo, portafoglio));
+        }
+        if(ordine.getTipoOperazione()==TipoOperazione.SELL && titolo.getQuotazione().compareTo(ordine.getPrezzoLimite())>=0){
+            return Optional.of(eseguiVendita(ordine, titolo, portafoglio));
+        }
+        return Optional.empty();
     }
 
     private void validaQuantita(int quantita){

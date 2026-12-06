@@ -38,4 +38,7 @@ public interface OrdineRepository extends JpaRepository<Ordine, Long> {
             "  OR (o.tipoOperazione = com.lockstock.lockstockbackend.entity.enums.TipoOperazione.SELL AND o.prezzoLimite <= :prezzo)) " +
             "ORDER BY o.dataInserimento")
     List<Long> findIdLimitEseguibili(@Param("titoloId") Long titoloId, @Param("prezzo") BigDecimal prezzo);
+
+    @Query("SELECT o.portafoglio.id FROM Ordine o WHERE o.id = :id")
+    Optional<Long> findIdPortafoglio(@Param("id") Long id);
 }
