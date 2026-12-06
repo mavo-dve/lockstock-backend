@@ -45,20 +45,13 @@ public class OrdineService {
     @Transactional
     public OrdineResponse acquista(Long idPortafoglio, Long idTitolo, int quantita) {
         //valida input
-        if (quantita <= 0) {
-            throw new OrdineNonValidoException("La quantità deve essere maggiore di 0");
-        }
-        Long idUtente = utenteCorrenteService.getIdUtenteCorrente();
+        validaQuantita(quantita);
 
         //LOCK sul Titolo
-        Titolo titolo = titoloRepository.findByIdPerAggiornamento(idTitolo).orElseThrow(
-                () -> new RisorsaNonTrovataException("Titolo "+idTitolo+" non trovato")
-        );
+        Titolo titolo = bloccaTitolo(idTitolo);
 
         // LOCK Portafoglio + controlo proprietà
-        Portafoglio portafoglio=portafoglioRepository.findByIdAndUtenteIdPerAggiornamento(idPortafoglio, idUtente).orElseThrow(
-                () -> new RisorsaNonTrovataException("Portafoglio "+idPortafoglio+ " non trovato")
-        );
+        Portafoglio portafoglio=bloccaPortafoglio(idPortafoglio);
 
         //PENDING
         Ordine ordine = new Ordine(portafoglio, titolo, TipoOperazione.BUY, TipoOrdine.MARKET, quantita, null);
@@ -67,20 +60,25 @@ public class OrdineService {
         if(!mercatoService.isAperto()){
             return rifiuta(ordine, mercatoService.motivoChiusura());
         }
-        if(titolo.getQuantitaDisponibile() < quantita){
-            return rifiuta(ordine, "Quantità non disponibile: richiesti "+quantita+ " titoli disponibili "+titolo.getQuantitaDisponibile());
+        return eseguiOrdine(ordine, titolo, portafoglio);
+    }
+
+    private OrdineResponse eseguiOrdine(Ordine ordine, Titolo titolo, Portafoglio portafoglio){
+        int quanita = ordine.getQuantitaRichiesta();
+        if(titolo.getQuantitaDisponibile() < quanita){
+            return rifiuta(ordine, "Quantità non disponibile: richiesti "+quanita+ " titoli disponibili "+titolo.getQuantitaDisponibile());
         }
         BigDecimal quotazione = titolo.getQuotazione();
         BigDecimal commissioni = mercatoService.getCommissioneFissa();
-        BigDecimal totale = quotazione.multiply(BigDecimal.valueOf(quantita)).add(commissioni);
+        BigDecimal totale = quotazione.multiply(BigDecimal.valueOf(quanita)).add(commissioni);
         if(portafoglio.getSaldo().compareTo(totale)<0){
             return rifiuta(ordine, "Saldo insufficiente: servono "+ totale+ "€, disponibili "+portafoglio.getSaldo()+"€");
         }
 
         //update automatico al commit
-        titolo.setQuantitaDisponibile(titolo.getQuantitaDisponibile()-quantita);
+        titolo.setQuantitaDisponibile(titolo.getQuantitaDisponibile()-quanita);
         portafoglio.setSaldo(portafoglio.getSaldo().subtract(totale));
-        aggiornaPosizione(portafoglio, titolo, quantita, quotazione);
+        aggiornaPosizione(portafoglio, titolo, quanita, quotazione);
 
         //ordine FILLED salvato
         ordine.setStato(StatoOrdine.FILLED);
@@ -88,42 +86,24 @@ public class OrdineService {
         ordine.setCommissioni(commissioni);
         ordine.setDataEsecuzione(LocalDateTime.now());
         return toResponse(ordineRepository.save(ordine));
-
     }
 
-    //vendita
-    @Transactional
-    public OrdineResponse vendi(Long idPortafoglio, Long idTitolo, int quantita){
-        if(quantita<=0){
-            throw new OrdineNonValidoException("La quantità deve essere maggiore di zero");
-        }
+    private OrdineResponse eseguiVendita(Ordine ordine, Titolo titolo, Portafoglio portafoglio){
+        int quantita = ordine.getQuantitaRichiesta();
+        Long idPortafoglio=portafoglio.getId();
+        Long idTitolo=titolo.getId();
 
-        Long idUtente = utenteCorrenteService.getIdUtenteCorrente();
-
-        Titolo titolo = titoloRepository.findByIdPerAggiornamento(idTitolo).orElseThrow(
-                () -> new RisorsaNonTrovataException("Titolo non trovato "+idTitolo+" non trovato")
-        );
-
-        Portafoglio portafoglio= portafoglioRepository.findByIdAndUtenteIdPerAggiornamento(idPortafoglio, idUtente).orElseThrow(
-                () -> new RisorsaNonTrovataException("Portafoglio "+idPortafoglio+" non trovato")
-        );
-
-        Ordine ordineVenduto = new Ordine(portafoglio, titolo, TipoOperazione.SELL, TipoOrdine.MARKET, quantita, null);
-
-        if(!mercatoService.isAperto()){
-            return rifiuta(ordineVenduto, mercatoService.motivoChiusura());
-        }
         Optional<Posizione> esistente = posizioneRepository.findByPortafoglioIdAndTitoloId(idPortafoglio, idTitolo);
         int posseduti = esistente.map(Posizione::getQuantitaTotale).orElse(0);
         if(posseduti<quantita){
-            return rifiuta(ordineVenduto,"Non possiedi abbastanza titoli: vuoi vendere "+ quantita + ", ne hai "+ posseduti);
+            return rifiuta(ordine,"Non possiedi abbastanza titoli: vuoi vendere "+ quantita + ", ne hai "+ posseduti);
         }
         BigDecimal quotazione = titolo.getQuotazione();
         BigDecimal commissioni = mercatoService.getCommissioneFissa();
         BigDecimal saldoVendita = quotazione.multiply(BigDecimal.valueOf(quantita)).subtract(commissioni);
 
         if(portafoglio.getSaldo().add(saldoVendita).compareTo(BigDecimal.ZERO) < 0){
-            return rifiuta(ordineVenduto, "Saldo insufficiente per pagare le commissioni");
+            return rifiuta(ordine, "Saldo insufficiente per pagare le commissioni");
         }
 
         titolo.setQuantitaDisponibile(titolo.getQuantitaDisponibile() + quantita);
@@ -136,14 +116,68 @@ public class OrdineService {
             pos.setQuantitaTotale(rimasti);
         }
 
-        ordineVenduto.setStato(StatoOrdine.FILLED);
-        ordineVenduto.setPrezzoMedioEseguito(quotazione);
-        ordineVenduto.setCommissioni(commissioni);
-        ordineVenduto.setDataEsecuzione(LocalDateTime.now());
-        return toResponse(ordineRepository.save(ordineVenduto));
+        ordine.setStato(StatoOrdine.FILLED);
+        ordine.setPrezzoMedioEseguito(quotazione);
+        ordine.setCommissioni(commissioni);
+        ordine.setDataEsecuzione(LocalDateTime.now());
+        return toResponse(ordineRepository.save(ordine));
 
     }
 
+    //vendita
+    @Transactional
+    public OrdineResponse vendi(Long idPortafoglio, Long idTitolo, int quantita){
+        validaQuantita(quantita);
+
+        Titolo titolo = bloccaTitolo(idTitolo);
+        Portafoglio portafoglio= bloccaPortafoglio(idPortafoglio);
+
+        Ordine ordineVenduto = new Ordine(portafoglio, titolo, TipoOperazione.SELL, TipoOrdine.MARKET, quantita, null);
+
+        if(!mercatoService.isAperto()){
+            return rifiuta(ordineVenduto, mercatoService.motivoChiusura());
+        }
+        return eseguiVendita(ordineVenduto, titolo, portafoglio);
+    }
+
+    @Transactional
+    public OrdineResponse inserisciLimit(Long idportafoglio, Long idTitolo, TipoOperazione tipoOperazione, int quantita, BigDecimal prezzoLimite){
+        validaQuantita(quantita);
+        if(prezzoLimite==null || prezzoLimite.compareTo(BigDecimal.ZERO)<=0){
+            throw new OrdineNonValidoException("il prezzo limte deve essere maggiore di zero");
+        }
+        Titolo titolo = bloccaTitolo(idTitolo);
+        Portafoglio portafoglio = bloccaPortafoglio(idportafoglio);
+        Ordine ordineLimit = new Ordine (portafoglio, titolo, tipoOperazione, TipoOrdine.LIMIT, quantita, prezzoLimite);
+
+        if(!mercatoService.isAperto()){
+            return rifiuta(ordineLimit, mercatoService.motivoChiusura());
+        }
+        if(tipoOperazione==TipoOperazione.BUY && titolo.getQuotazione().compareTo(prezzoLimite)<=0){ // BUY
+            return eseguiOrdine(ordineLimit, titolo, portafoglio);
+        }
+        if(tipoOperazione==TipoOperazione.SELL && titolo.getQuotazione().compareTo(prezzoLimite)>=0){ // SELL
+            return eseguiVendita(ordineLimit, titolo, portafoglio);
+        }
+        return toResponse(ordineRepository.save(ordineLimit));
+    }
+
+    private void validaQuantita(int quantita){
+        if(quantita <= 0 ) throw new OrdineNonValidoException("la quantità deve essere maggiore di zero");
+    }
+
+    private Titolo bloccaTitolo(Long idTitolo){
+        return titoloRepository.findByIdPerAggiornamento(idTitolo).orElseThrow(
+                () -> new RisorsaNonTrovataException("Titolo: "+idTitolo+" non trovato")
+        );
+    }
+
+    private Portafoglio bloccaPortafoglio(Long idPortafoglio){
+        Long idUtente = utenteCorrenteService.getIdUtenteCorrente();
+        return portafoglioRepository.findByIdAndUtenteIdPerAggiornamento(idPortafoglio, idUtente).orElseThrow(
+                () -> new RisorsaNonTrovataException("Portafoglio: "+idPortafoglio+" non trovato")
+        );
+    }
 
     //riufiuta + motivo
     private OrdineResponse rifiuta(Ordine ordine, String motivo){
