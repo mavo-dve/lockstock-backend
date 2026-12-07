@@ -31,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // 10 acquisti MARKET simultanei sulla Ferrari (2 azioni disponibili)
 // NON è @Transactional: ogni thread deve avere la sua transazione e fare commit,
 // quindi il test scrive davvero sul DB e alla fine rimette tutto com'era
-@SpringBootTest
+// scheduler spento: altrimenti cambierebbe il prezzo della Ferrari durante il test
+@SpringBootTest(properties = "lockstock.scheduler.attivo=false")
 class OrdineConcorrenzaTest {
 
     private static final Long ID_FERRARI = 4L;

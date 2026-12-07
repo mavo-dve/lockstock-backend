@@ -25,4 +25,6 @@ public interface TitoloRepository extends JpaRepository<Titolo, Long> {
     @Query("SELECT t FROM Titolo t WHERE t.id = :id")
     Optional<Titolo> findByIdPerAggiornamento(@Param("id") Long id);
 
+    @Query("SELECT t.id FROM Titolo t ORDER BY t.id")
+    List<Long> findAllId();
 }
