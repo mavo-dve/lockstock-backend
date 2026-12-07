@@ -5,6 +5,7 @@ import com.lockstock.lockstockbackend.dto.PortafoglioResponse;
 import com.lockstock.lockstockbackend.dto.PosizioneResponse;
 import com.lockstock.lockstockbackend.entity.Portafoglio;
 import com.lockstock.lockstockbackend.service.PortafoglioService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +28,7 @@ public class PortafoglioController {
     }
 
     @PostMapping
-    public ResponseEntity<PortafoglioResponse> creaPortafoglio(@RequestBody CreaPortafoglioRequest richiesta){
+    public ResponseEntity<PortafoglioResponse> creaPortafoglio(@Valid @RequestBody CreaPortafoglioRequest richiesta){
         PortafoglioResponse creato = portafoglioService.creaPortafoglio(richiesta);
         URI uri = URI.create("/api/portafogli/"+creato.id());
         return ResponseEntity.created(uri).body(creato);
