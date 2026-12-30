@@ -7,7 +7,7 @@ import com.lockstock.lockstockbackend.service.OrdineService;
 import com.lockstock.lockstockbackend.service.QuotazioneService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +37,7 @@ public class PrezziScheduler {
             try {
                 BigDecimal prezzo = quotazioneService.aggiornaPrezzo(id);
                 eseguiLimit(id, prezzo);
-            }catch (CannotAcquireLockException e){
+            }catch (PessimisticLockingFailureException e){
                 log.warn("Titolo {} occupato, salta questo giro", id);
             }
         }
@@ -50,7 +50,7 @@ public class PrezziScheduler {
                 ordineService.eseguiLimit(idOrdine, idTitolo).ifPresent(
                         o -> log.info("LIMIT {} eseguito: {}", o.id(), o.statoOrdine())
                 );
-            }catch (CannotAcquireLockException e){
+            }catch (PessimisticLockingFailureException e){
                 log.warn("Ordine {} occupato, riprovo al prossimo giro", idOrdine);
             }
         }

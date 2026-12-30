@@ -1,8 +1,8 @@
 package com.lockstock.lockstockbackend.exception;
 
 import com.lockstock.lockstockbackend.dto.ErroreResponse;
-import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -32,7 +32,7 @@ public class GestoreEccezioni {
         return crea(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    @ExceptionHandler(CannotAcquireLockException.class)
+    @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<ErroreResponse> lockNonOttenuto(){
         return crea(HttpStatus.CONFLICT, "Risorsa occupata da un'altra operazione, riprova");
     }
