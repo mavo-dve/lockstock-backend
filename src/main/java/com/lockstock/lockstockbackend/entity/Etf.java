@@ -35,7 +35,7 @@ public class Etf extends Titolo{
     @Column(name="partecipazione")
     private Integer partecipazione;
 
-    protected Etf(){}
+    public Etf(){}
 
 
     public void setTer(BigDecimal ter) {

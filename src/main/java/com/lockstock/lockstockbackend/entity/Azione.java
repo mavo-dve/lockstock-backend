@@ -24,7 +24,7 @@ public class Azione extends Titolo{
     @Column(name="dividendo_yield", precision = 5, scale = 2)
     private BigDecimal dividendoYield;
 
-    protected Azione(){}
+    public Azione(){}
 
 
     public void setCapitalizzazione(BigDecimal capitalizzazione) {
