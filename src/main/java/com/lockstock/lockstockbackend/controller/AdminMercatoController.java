@@ -12,9 +12,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@PreAuthorize("hasRole('AMMINISTRATORE')")
+@ApiResponse(responseCode = "403", description = "Server il ruolo ammiistratore",
+        content = @Content(schema = @Schema(implementation = ErroreResponse.class)))
 @RequestMapping("/api/admin/mercato/configurazione")
 @Tag(name="Admin - Mercato", description = "Orari, stato e parametri del mercato")
 public class AdminMercatoController {

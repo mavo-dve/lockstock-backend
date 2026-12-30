@@ -12,11 +12,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 
 @RestController
+@PreAuthorize("hasRole('AMMINISTRATORE')")
+@ApiResponse(responseCode = "403", description = "Server il ruolo ammiistratore",
+    content = @Content(schema = @Schema(implementation = ErroreResponse.class)))
 @RequestMapping("/api/admin/titoli")
 @Tag(name="Admin - Titoli", description = "Gestione dei titoli da parte dell'amministratore")
 public class AdminTitoloController {
