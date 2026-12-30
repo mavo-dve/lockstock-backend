@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -38,6 +40,7 @@ class OrdineConcorrenzaTest {
     private static final Long ID_FERRARI = 4L;
     private static final Long ID_PORTAFOGLIO = 1L;
     private static final int NUM_THREAD = 10;
+    private static final String EMAIL_UTENTE = "mario.rossi@example.com"; // proprietario del portafoglio 1
 
     @Autowired private OrdineService ordineService;
     @Autowired private MercatoService mercatoService;
@@ -78,6 +81,8 @@ class OrdineConcorrenzaTest {
         // ogni thread aspetta sul latch, poi compra 1 Ferrari
         for(int i = 0; i < NUM_THREAD; i++){
             futuri.add(pool.submit(() -> {
+                // niente richiesta HTTP -> niente token: l'utente va impostato in ogni thread
+                SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(EMAIL_UTENTE, null));
                 partenza.await();
                 return ordineService.acquista(ID_PORTAFOGLIO, ID_FERRARI, 1);
             }));
