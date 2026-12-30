@@ -32,6 +32,11 @@ public class GestoreEccezioni {
         return crea(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    @ExceptionHandler(ConfigurazioneNonValidaException.class)
+    public ResponseEntity<ErroreResponse> configurazioneNonValida(ConfigurazioneNonValidaException e){
+        return crea(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<ErroreResponse> lockNonOttenuto(){
         return crea(HttpStatus.CONFLICT, "Risorsa occupata da un'altra operazione, riprova");

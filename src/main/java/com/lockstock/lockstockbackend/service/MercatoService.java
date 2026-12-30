@@ -1,7 +1,9 @@
 package com.lockstock.lockstockbackend.service;
 
+import com.lockstock.lockstockbackend.dto.ConfigurazioneMercatoDto;
 import com.lockstock.lockstockbackend.entity.ConfigurazioneMercato;
 import com.lockstock.lockstockbackend.entity.enums.StatoManuale;
+import com.lockstock.lockstockbackend.exception.ConfigurazioneNonValidaException;
 import com.lockstock.lockstockbackend.repository.ConfigurazioneMercatoRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,32 @@ public class MercatoService {
         return leggiConfiurazione().getCommissioneFissa();
     }
 
+    @Transactional(readOnly = true)
+    public ConfigurazioneMercatoDto getConfigurazione(){
+        return toDto(leggiConfiurazione());
+    }
+
+    @Transactional
+    public ConfigurazioneMercatoDto modificaConfigurazione(ConfigurazioneMercatoDto d){
+        if(!d.oraChiusura().isAfter(d.oraApertura())){
+            throw new ConfigurazioneNonValidaException("L'ora di chiusura deve essere dopo l'apertura");
+        }
+        ConfigurazioneMercato conf = leggiConfiurazione();
+        conf.setOraApertura(d.oraApertura());
+        conf.setOraChiusura(d.oraChiusura());
+        conf.setApertoLunedi(d.apertoLunedi());
+        conf.setApertoMartedi(d.apertoMartedi());
+        conf.setApertoMercoledi(d.apertoMercoledi());
+        conf.setApertoGiovedi(d.apertoGiovedi());
+        conf.setApertoVenerdi(d.apertoVenerdi());
+        conf.setApertoSabato(d.apertoSabato());
+        conf.setApertoDomenica(d.apertoDomenica());
+        conf.setStatoManuale(d.statoManuale());
+        conf.setCommissioneFissa(d.commissioneFissa());
+        conf.setSaldoIniziale(d.saldoIniziale());
+        return toDto(conf);
+    }
+
 
     // metodi privati
 
@@ -93,6 +121,15 @@ public class MercatoService {
             case SATURDAY -> conf.getApertoSabato();
             case SUNDAY -> conf.getApertoDomenica();
         };
+    }
+
+    private ConfigurazioneMercatoDto toDto(ConfigurazioneMercato c){
+        return new ConfigurazioneMercatoDto(
+                c.getOraApertura(), c.getOraChiusura(),
+                c.getApertoLunedi(), c.getApertoMartedi(), c.getApertoMercoledi(), c.getApertoGiovedi(),
+                c.getApertoVenerdi(), c.getApertoSabato(), c.getApertoDomenica(),
+                c.getStatoManuale(), c.getCommissioneFissa(), c.getSaldoIniziale()
+        );
     }
 
 
